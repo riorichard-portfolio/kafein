@@ -3,13 +3,11 @@ package asyncq
 import (
 	"context"
 	"sync/atomic"
-	"time"
 )
 
 type producer[Input any] struct {
 	taskQueue chan flushdTask[Input]
 	isStopped atomic.Bool
-	deadline  time.Duration
 }
 
 func (p *producer[Input]) Stop() {
