@@ -38,12 +38,16 @@ func New[Input any](
 	worker := &worker[Input]{
 		worker:           kafeinWorker,
 		walPath:          joinPath(durablePath, wal),
-		commitedPath:     joinPath(durablePath, commited),
 		corruptedPath:    joinPath(durablePath, corrupted),
 		tempPath:         joinPath(durablePath, temp),
 		readerSig:        make(chan struct{}, 1),
 		readerErrHandler: config.ErrHandler,
 	}
+	seq, err := worker.recoverFileSeq()
+	if err != nil {
+		return nil, nil, err
+	}
+	worker.fileSeq = seq
 	producer := &producer[Input]{
 		taskQueue: taskQueue,
 	}
