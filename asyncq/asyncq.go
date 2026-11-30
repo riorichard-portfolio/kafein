@@ -2,12 +2,13 @@ package asyncq
 
 import (
 	"fmt"
+	"sync"
 
 	"github.com/riorichard-portfolio/kafein/internal/qworker"
 )
 
 var (
-	durablePathExists = map[string]struct{}{}
+	durablePathExists sync.Map
 )
 
 // durablePath for durability task folder path
@@ -15,11 +16,9 @@ func New[Input any](
 	durablePath string,
 	config Config,
 ) (*worker[Input], *producer[Input], error) {
-	_, exists := durablePathExists[durablePath]
-	if exists {
+	if _, loaded := durablePathExists.LoadOrStore(durablePath, struct{}{}); loaded {
 		return nil, nil, DurablePathExistsErr
 	}
-	durablePathExists[durablePath] = struct{}{}
 	err := mkDirAll(durablePath)
 	if err != nil {
 		return nil, nil, err
