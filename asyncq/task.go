@@ -1,14 +1,6 @@
 package asyncq
 
-type Task[Input any] struct {
-	input Input
-}
-
-type flushdTask[Input any] struct {
-	input    Input
+type walTask[Input any] struct {
+	jsonIn   []byte
 	replyErr chan error
-}
-
-func (t *Task[Input]) GetInput() Input {
-	return t.input
 }

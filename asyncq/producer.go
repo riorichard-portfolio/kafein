@@ -1,12 +1,13 @@
 package asyncq
 
 import (
-	"context"
+	"encoding/json"
+	"fmt"
 	"sync/atomic"
 )
 
 type producer[Input any] struct {
-	taskQueue chan flushdTask[Input]
+	taskQueue chan walTask[Input]
 	isStopped atomic.Bool
 }
 
@@ -14,17 +15,18 @@ func (p *producer[Input]) Stop() {
 	p.isStopped.Store(true)
 }
 
-func (p *producer[Input]) AddTaskQ(ctx context.Context, in Input) (err error) {
+func (p *producer[Input]) AddTaskQ(in Input) (err error) {
 	if p.isStopped.Load() {
 		return ProducerStoppedErr
 	}
+	jsonIn, err := json.Marshal(in)
+	if err != nil {
+		return fmt.Errorf("error json marshalling: %w", err)
+	}
 	errChan := make(chan error, 1)
 	select {
-	case <-ctx.Done():
-		return ctx.Err()
-
-	case p.taskQueue <- flushdTask[Input]{
-		input:    in,
+	case p.taskQueue <- walTask[Input]{
+		jsonIn:   jsonIn,
 		replyErr: errChan,
 	}:
 		err := <-errChan
