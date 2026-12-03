@@ -62,7 +62,7 @@ func (w *worker[Input]) recoverWalSeq() (uint64, uint64) {
 	return minSeq, maxSeq
 }
 
-// recover reader file seq return max sequed already read , if 0 means not found, always start from 1
+// recover reader file seq return max sequence already read , if 0 means not found, always start from 1
 func (w *worker[Input]) recoverReaderSeq() uint64 {
 	info, err := w.readSeqFile.Stat()
 	if err != nil {
