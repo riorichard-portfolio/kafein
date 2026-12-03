@@ -5,7 +5,7 @@ import (
 	"fmt"
 )
 
-// recover wal seq return min & max sequence written from wal , if 0 0 means not found, start from 1
+// recover wal seq return min & max sequence written from wal , if 0 0 means not found, always start from 1
 func (w *worker[Input]) recoverWalSeq() (uint64, uint64) {
 	info, err := w.dataWALFile.Stat()
 	if err != nil {
@@ -60,4 +60,47 @@ func (w *worker[Input]) recoverWalSeq() (uint64, uint64) {
 		}
 	}
 	return minSeq, maxSeq
+}
+
+// recover reader file seq return max sequed already read , if 0 means not found, always start from 1
+func (w *worker[Input]) recoverReaderSeq() uint64 {
+	info, err := w.readSeqFile.Stat()
+	if err != nil {
+		panic(fmt.Errorf("failed get reader sequence file stats: %w", err))
+	}
+	expectedSeqFSize := int64(w.seqSegmentsNum) * int64(w.seqSegmentSize)
+	if info.Size() != int64(expectedSeqFSize) {
+		err = w.readSeqFile.Truncate(0)
+		if err != nil {
+			panic(fmt.Errorf("failed reset data seq file: %w", err))
+		}
+		err = w.readSeqFile.Truncate(int64(expectedSeqFSize))
+		if err != nil {
+			panic(fmt.Errorf("failed set total segments size for data seq file: %w", err))
+		}
+		err = w.readSeqFile.Sync()
+		if err != nil {
+			panic(fmt.Errorf("failed to sync data seq file: %w", err))
+		}
+		return 0
+	}
+
+	var (
+		seqBuffer [8]byte
+		maxSeq    uint64 = 0
+	)
+
+	for segmentNum := 0; segmentNum < int(w.seqSegmentsNum); segmentNum++ {
+		// each offset to get header 8 byte offset [offset] following sequence num
+		offset := segmentNum * int(w.seqSegmentSize)
+		if _, err := w.readSeqFile.ReadAt(seqBuffer[:], int64(offset)); err != nil {
+			panic(fmt.Errorf("failed full scan read recover seq from se reader file: %w", err))
+		}
+		seq := binary.LittleEndian.Uint64(seqBuffer[:])
+
+		if seq > maxSeq {
+			maxSeq = seq
+		}
+	}
+	return maxSeq
 }

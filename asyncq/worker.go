@@ -15,12 +15,12 @@ type worker[Input any] struct {
 	readSeqFile *os.File // reader sequence background
 
 	// segment grid in file
-	writeSeq    atomic.Uint64 // segment written sequential
-	readSeq     atomic.Uint64 // segment read sequential
+	writeSeq       atomic.Uint64 // segment written sequential
+	readSeq        atomic.Uint64 // segment read sequential
 	walSegmentsNum uint64        // total amount of segments , each segment is 64kb contains [16b meta,payload]
 	walSegmentSize uint64        // each wal segment size , 64 kb for now
 	seqSegmentsNum uint8         // total amount of segments for sequence file , now probably 10
-	seqSementSize  uint8         // each seq segment size , 8byte only for uint	
+	seqSegmentSize uint8         // each seq segment size , 8byte only for uint
 
 	readerSig chan struct{}
 }
