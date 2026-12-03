@@ -8,12 +8,21 @@ import (
 )
 
 type worker[Input any] struct {
-	worker           *qworker.Worker[walTask[Input]]
-	dataSegment      *os.File // writer data segment hot path
-	offsetSegment    *os.File // reader offset segment background
-	writeOffset      atomic.Uint64
-	readOffset       atomic.Uint64
-	readerSig        chan struct{}
+	worker *qworker.Worker[walTask[Input]]
+
+	// wal file config
+	dataWALFile *os.File // writer data wal hot path
+	readSeqFile *os.File // reader sequence background
+
+	// segment grid in file
+	writeSeq    atomic.Uint64 // segment written sequential
+	readSeq     atomic.Uint64 // segment read sequential
+	walSegmentsNum uint64        // total amount of segments , each segment is 64kb contains [16b meta,payload]
+	walSegmentSize uint64        // each wal segment size , 64 kb for now
+	seqSegmentsNum uint8         // total amount of segments for sequence file , now probably 10
+	seqSementSize  uint8         // each seq segment size , 8byte only for uint	
+
+	readerSig chan struct{}
 }
 
 func (w *worker[Input]) Stop() {
@@ -23,5 +32,5 @@ func (w *worker[Input]) Stop() {
 func (w *worker[Input]) Run(
 	flusher func(tasks []Input) error,
 ) {
-	
+	// basic config for wal & segments
 }
