@@ -21,8 +21,12 @@ type worker[Input any] struct {
 	walSegmentSize uint64        // each wal segment size , 64 kb for now
 	seqSegmentsNum uint8         // total amount of segments for sequence file , now probably 10
 	seqSegmentSize uint8         // each seq segment size , 8byte only for uint
+	wSegment       []byte        // reused buffer wal segment
 
+	// signals
 	readerSig chan struct{}
+	wFsyncSig chan struct{}
+	rFsyncSig chan struct{}
 }
 
 func (w *worker[Input]) Stop() {
@@ -42,9 +46,10 @@ func (w *worker[Input]) Run(
 	if nextRSeq < nextWSeq {
 		w.nextWSeq.Store(nextWSeq)
 		w.nextRSeq.Store(max(minSeq, nextRSeq))
-		// [TODO] read file one time
 	} else {
 		w.nextRSeq.Store(nextRSeq)
 		w.nextWSeq.Store(nextRSeq)
 	}
+
+	w.worker.RunWorker(w.writeWal)
 }

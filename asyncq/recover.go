@@ -34,7 +34,7 @@ func (w *worker[Input]) recoverWalSeq() (uint64, uint64) {
 	)
 
 	for segmentNum := 0; segmentNum < int(w.walSegmentsNum); segmentNum++ {
-		// each offset to get header 8 byte offset [offset][len][paylaod] following sequence num
+		// each offset to get header 8 byte offset [offset][len][payload] following sequence num
 		offset := segmentNum * int(w.walSegmentSize)
 		if _, err := w.dataWALFile.ReadAt(seqBuffer[:], int64(offset)); err != nil {
 			panic(fmt.Errorf("failed full scan read recover seq wal file: %w", err))
