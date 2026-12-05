@@ -1,6 +1,7 @@
 package asyncq
 
 import (
+	"bytes"
 	"os"
 	"sync/atomic"
 
@@ -21,12 +22,17 @@ type worker[Input any] struct {
 	walSegmentSize uint64        // each wal segment size , 64 kb for now
 	seqSegmentsNum uint8         // total amount of segments for sequence file , now probably 10
 	seqSegmentSize uint8         // each seq segment size , 8byte only for uint
-	wSegment       []byte        // reused buffer wal segment
+	wSegment       []byte        // reused buffer wal segment to write wal
+	rSegment       []byte        // reused buffer seq reader segment to read wal
 
 	// signals
 	readerSig chan struct{}
 	wFsyncSig chan struct{}
 	rFsyncSig chan struct{}
+
+	// reader decoder
+	decodedWal []Input
+	reader     *bytes.Reader
 }
 
 func (w *worker[Input]) Stop() {
@@ -52,4 +58,25 @@ func (w *worker[Input]) Run(
 	}
 
 	w.worker.RunWorker(w.writeWal)
+}
+
+func (w *worker[Input]) triggerReader() {
+	select {
+	case w.readerSig <- struct{}{}:
+	default:
+	}
+}
+
+func (w *worker[Input]) triggerWFSync() {
+	select {
+	case w.wFsyncSig <- struct{}{}:
+	default:
+	}
+}
+
+func (w *worker[Input]) triggerRFSync() {
+	select {
+	case w.rFsyncSig <- struct{}{}:
+	default:
+	}
 }

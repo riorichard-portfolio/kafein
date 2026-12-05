@@ -82,15 +82,8 @@ func (w *worker[Input]) writeWal(_ context.Context, tasks []walTask[Input]) erro
 			nextReplyCursor++
 		}
 
-		select {
-		case w.readerSig <- struct{}{}:
-		default:
-		}
-
-		select {
-		case w.wFsyncSig <- struct{}{}:
-		default:
-		}
+		w.triggerReader()
+		w.triggerWFSync()
 	}
 	return nil
 }
