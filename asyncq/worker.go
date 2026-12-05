@@ -15,15 +15,19 @@ type worker[Input any] struct {
 	dataWALFile *os.File // writer data wal hot path
 	readSeqFile *os.File // reader sequence background
 
-	// segment grid in file
-	nextWSeq       atomic.Uint64 // segment written sequential
-	nextRSeq       atomic.Uint64 // segment read sequential
-	walSegmentsNum uint64        // total amount of segments , each segment is 64kb contains [16b meta,payload]
-	walSegmentSize uint64        // each wal segment size , 64 kb for now
-	seqSegmentsNum uint8         // total amount of segments for sequence file , now probably 10
-	seqSegmentSize uint8         // each seq segment size , 8byte only for uint
-	wSegment       []byte        // reused buffer wal segment to write wal
-	rSegment       []byte        // reused buffer seq reader segment to read wal
+	// segment grid in file set first
+	walSegmentsNum uint64 // total amount of segments , each segment is 64kb contains [16b meta,payload]
+	walSegmentSize uint64 // each wal segment size , 64 kb for now
+	seqSegmentsNum uint8  // total amount of segments for sequence file , now probably 10
+	seqSegmentSize uint8  // each seq segment size , 8byte only for uint
+
+	// sequences
+	nextWSeq atomic.Uint64 // segment written sequential
+	nextRSeq atomic.Uint64 // segment read sequential
+
+	// reusable buffers (initiate first)
+	wSegment []byte // reused buffer wal segment to write wal
+	rSegment []byte // reused buffer seq reader segment to read wal
 
 	// signals
 	readerSig chan struct{}
@@ -39,10 +43,26 @@ func (w *worker[Input]) Stop() {
 	w.worker.Stop()
 }
 
+func (w *worker[Input]) initCfg() {
+	// basic config for wal & segments
+	w.walSegmentsNum = 2 * 1024
+	w.walSegmentSize = 64 * 1024
+	w.seqSegmentsNum = 10
+	w.seqSegmentSize = 8
+	// basic reusable byte buffer & reader
+	w.wSegment = make([]byte, w.walSegmentSize)
+	w.rSegment = make([]byte, w.walSegmentSize)
+	w.reader = bytes.NewReader(nil)
+	// signals
+	w.readerSig = make(chan struct{}, 1)
+	w.wFsyncSig = make(chan struct{}, 1)
+	w.rFsyncSig = make(chan struct{}, 1)
+}
+
 func (w *worker[Input]) Run(
 	flusher func(tasks []Input) error,
 ) {
-	// basic config for wal & segments
+	w.initCfg()
 	// sequences saved from wal file
 	minSeq, maxSeq := w.recoverWalSeq()
 	// next writer sequence found is max sequence + 1
@@ -56,7 +76,10 @@ func (w *worker[Input]) Run(
 		w.nextRSeq.Store(nextRSeq)
 		w.nextWSeq.Store(nextRSeq)
 	}
-
+	go w.syncSeqFile()
+	go w.syncWalFile()
+	go w.readWal(flusher)
+	w.triggerReader()
 	w.worker.RunWorker(w.writeWal)
 }
 

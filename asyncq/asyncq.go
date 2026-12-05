@@ -52,7 +52,6 @@ func New[Input any](
 	}
 	worker := &worker[Input]{
 		worker:      kafeinWorker,
-		readerSig:   make(chan struct{}, 1),
 		dataWALFile: walFile,
 		readSeqFile: seqFile,
 	}
