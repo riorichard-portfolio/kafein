@@ -16,7 +16,7 @@ func (w *worker[Input]) writeWal(_ context.Context, tasks []walTask[Input]) erro
 
 	for nextCursor <= lastCursor {
 		seq := w.nextWSeq.Load()
-		if seq >= w.nextRSeq.Load()+w.walSegmentsNum {
+		if seq-w.nextRSeq.Load() >= w.walSegmentsNum {
 			for start := nextReplyCursor; start <= lastCursor; start++ {
 				tasks[start].replyErr <- DiskFullErr
 			}
