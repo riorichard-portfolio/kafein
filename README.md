@@ -127,5 +127,3 @@ Validated under local stress testing against PostgreSQL(syncq) using `k6`:
 ---
 
 ## Architecture Decision Records (ADRs)
-
-Detailed low-level design notes—covering ring-buffer cursor coordination, `fsync` coalescing trade-offs, and crash-recovery guarantees—are documented in [`docs/adr/`](./docs/adr).
